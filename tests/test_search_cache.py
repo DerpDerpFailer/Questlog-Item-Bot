@@ -192,3 +192,25 @@ def test_all_autocompletes_share_the_cache_and_still_ignore_short_input(monkeypa
     assert [(c.name, c.value) for c in third] == [("Alpha", "a")]
     assert short == []
     assert api.terms == ["alp"]
+
+
+def test_search_uses_the_item_database_router_without_empty_category_filters(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def api(endpoint, input_data):
+        calls.append((endpoint, input_data))
+        return page(item("a", "Alpha"))
+
+    monkeypatch.setattr(questlog_api, "api_get", api)
+    questlog_api.search_items("router check")
+
+    endpoint, input_data = calls[0]
+    assert endpoint == "item.list"
+    assert questlog_api.endpoint_url(endpoint).endswith("/api/database/trpc/item.list")
+    # item.list filters on "" and returns no results, which emptied every autocomplete.
+    assert "mainCategory" not in input_data and "subCategory" not in input_data
+
+
+def test_only_the_item_database_moved_to_the_new_router():
+    assert questlog_api.endpoint_url("item.get").startswith(questlog_api.DATABASE_URL)
+    assert questlog_api.endpoint_url("auctionHouse.getItemMarket").startswith(questlog_api.BASE_URL + "/")

@@ -9,15 +9,26 @@ from questlog.domain import TTLCache
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://questlog.gg/throne-and-liberty/api/trpc"
+# Around 2026-12 questlog.gg moved the item database to its own tRPC router: database.getItems
+# and database.getItem became item.list and item.get under /api/database/trpc. The old paths
+# answer 308 to a procedure that does not exist (getItems) or still resolve (getItem), so
+# nothing must rely on that redirect. auctionHouse.* and statFormat.* stayed on BASE_URL.
+DATABASE_URL = "https://questlog.gg/throne-and-liberty/api/database/trpc"
+DATABASE_ROUTERS = ("item.",)
 API_TIMEOUT = 8          # seconds before questlog times out
 SEARCH_CACHE_TTL = 60    # seconds; item names barely change, so this only needs to absorb keystroke bursts
 SEARCH_CACHE_SIZE = 512
 
 
+def endpoint_url(endpoint: str) -> str:
+    base = DATABASE_URL if endpoint.startswith(DATABASE_ROUTERS) else BASE_URL
+    return f"{base}/{endpoint}"
+
+
 def api_get(endpoint: str, input_data: dict) -> dict | None:
     try:
         r = requests.get(
-            f"{BASE_URL}/{endpoint}",
+            endpoint_url(endpoint),
             params={"input": json.dumps(input_data, separators=(",", ":"))},
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=API_TIMEOUT
@@ -45,10 +56,8 @@ def search_items(query: str) -> list[dict]:
     if cached is not None:
         return [dict(item) for item in cached]
 
-    data = api_get("database.getItems", {
-        "language": "en", "page": 1,
-        "searchTerm": query, "mainCategory": "", "subCategory": ""
-    })
+    # Category keys are left out on purpose: item.list treats "" as a filter and returns nothing.
+    data = api_get("item.list", {"language": "en", "page": 1, "searchTerm": query})
     if not data or data == "timeout":
         return []
     results = [
@@ -61,7 +70,7 @@ def search_items(query: str) -> list[dict]:
 
 
 def fetch_item(item_id: str) -> dict | str | None:
-    return api_get("database.getItem", {"id": item_id, "language": "en"})
+    return api_get("item.get", {"id": item_id, "language": "en"})
 
 
 AH_REGION = "eu-f"
