@@ -118,6 +118,10 @@ docker build -t questlog-bot:test .
 docker run --rm --entrypoint sh questlog-bot:test -c "pip install -q -r requirements-dev.txt && python -m pytest"
 ```
 
+## 🗺️ Roadmap
+
+- **questlog.gg API canary** — a `tasks.loop` that runs every ~30 min through the bot's own functions with known-good inputs (`search_items("sword")` returns ≥ 1 item, `fetch_item` returns non-empty `itemStats` and an `auctionHouseId`, `fetch_market` does not fail, stat formats load) and posts to an ops channel set by `API_ALERT_CHANNEL_ID` only when the state changes (broken / recovered). Counting errors in `api_get` is not enough: a reshaped input can return `200` with no results, and errors only surface when members use the bot.
+
 ## 📡 Data Source
 
 Data from [questlog.gg](https://questlog.gg/throne-and-liberty) (personal use only).
