@@ -121,3 +121,8 @@ docker run --rm --entrypoint sh questlog-bot:test -c "pip install -q -r requirem
 ## 📡 Data Source
 
 Data from [questlog.gg](https://questlog.gg/throne-and-liberty) (personal use only).
+
+The bot calls questlog.gg's **undocumented** tRPC API, which has changed without notice (item stat levels, auction house prices, the item database router). Every endpoint lives in `questlog/api.py`, so that is the only file to fix. When autocomplete, stats or prices suddenly come back empty:
+
+1. Call the endpoint directly with the bot's exact input, e.g. `curl -sG 'https://questlog.gg/throne-and-liberty/api/database/trpc/item.list' --data-urlencode 'input={"language":"en","page":1,"searchTerm":"sword"}'`, and look for `NOT_FOUND`, `BAD_REQUEST` or a `308` redirect.
+2. Find the new procedure name and input shape in the site's front-end chunks (`cdn.questlog.gg/_static/throne-and-liberty/_nuxt/*.js`): grep for the router name or `.useQuery(`.
